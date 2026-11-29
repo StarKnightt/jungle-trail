@@ -99,11 +99,24 @@ class Game {
     r.toneMappingExposure = 1.48;
     r.shadowMap.enabled = true;
     r.shadowMap.type = THREE.PCFSoftShadowMap;
-    r.setPixelRatio(Math.min(devicePixelRatio, TIERS[this.tier].dpr));
-    r.setSize(innerWidth, innerHeight, false);
+    r.setPixelRatio(Math.min(devicePixelRatio || 1, TIERS[this.tier].dpr));
+    r.setSize(Math.max(1, innerWidth), Math.max(1, innerHeight), false);
     this.renderer = r;
 
-    addEventListener('resize', () => this.resize());
+    this._onResize = () => this.resize();
+    addEventListener('resize', this._onResize);
+
+    this._onContextLost = (e) => {
+      e.preventDefault();
+      cancelAnimationFrame(this._raf);
+      this.running = false;
+    };
+    this._onContextRestored = () => {
+      this.resize();
+      this.begin();
+    };
+    this.canvas.addEventListener('webglcontextlost', this._onContextLost, false);
+    this.canvas.addEventListener('webglcontextrestored', this._onContextRestored, false);
   }
 
   _initScene() {
@@ -372,10 +385,10 @@ class Game {
   }
 
   resize() {
-    const w = innerWidth, h = innerHeight;
+    const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, TIERS[this.tier].dpr));
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, TIERS[this.tier].dpr));
     this.renderer.setSize(w, h, false);
     this._syncAtmosphereSize();
   }
@@ -595,12 +608,40 @@ class Game {
 
   dispose() {
     cancelAnimationFrame(this._raf);
+    this.running = false;
+
+    if (this._onResize) removeEventListener('resize', this._onResize);
+    if (this._onContextLost) this.canvas.removeEventListener('webglcontextlost', this._onContextLost);
+    if (this._onContextRestored) this.canvas.removeEventListener('webglcontextrestored', this._onContextRestored);
+    if (this._onKeyDown) removeEventListener('keydown', this._onKeyDown);
+    if (this.touchTeardown) {
+      this.touchTeardown();
+      this.touchTeardown = null;
+    }
+
     this.ambience?.dispose();
-    this.walker.dispose();
-    this.body.dispose();
+    this.walker?.dispose();
+    this.body?.dispose();
+    this.water?.dispose();
+    this.sky?.dispose();
+    this.terrainMat?.dispose();
     this.atmos?.dispose();
     this.canopy?.dispose();
     this.debug?.dispose();
+
+    if (this.scene) {
+      this.scene.traverse((obj) => {
+        if (obj.geometry) obj.geometry.dispose();
+        if (obj.material) {
+          if (Array.isArray(obj.material)) {
+            obj.material.forEach((m) => m?.dispose?.());
+          } else {
+            obj.material?.dispose?.();
+          }
+        }
+      });
+    }
+
     this.renderer.dispose();
   }
 }
@@ -627,7 +668,7 @@ function boot() {
   window.THREE = THREE;
   game.debug = new DebugOverlay(game);
 
-  addEventListener('keydown', (e) => {
+  game._onKeyDown = (e) => {
     /* Only while the pointer is locked. A digit typed at a page that merely
      * has focus is not a request to move the player, and gating on the same
      * flag the walker uses means the capture harness — which drives goTo()
@@ -637,14 +678,17 @@ function boot() {
     const t = key && WARP_STOPS[+key[1] - 1];
     if (t === undefined || t === null) return;
     game.goTo(t);
-  });
+  };
+  addEventListener('keydown', game._onKeyDown);
 
   /* Dynamically imported, so a desktop never fetches the file at all. There is
    * no keyboard and no pointer lock on a phone, and without this the player
    * arrives somewhere they cannot move. */
   if (isTouchPrimary()) {
     import('./mobile/touch.js')
-      .then(({ attachTouchControls }) => attachTouchControls(game))
+      .then(({ attachTouchControls }) => {
+        game.touchTeardown = attachTouchControls(game);
+      })
       .catch((err) => console.warn('[mobile] touch controls unavailable:', err));
   }
 
