@@ -571,9 +571,12 @@ export class Ambience {
   }
 
   setPaused(paused) {
-    if (!this.ready) return;
-    if (paused && this.ctx.state === 'running' && this.ctx.suspend) this.ctx.suspend();
-    else if (!paused && this.ctx.state === 'suspended' && this.ctx.resume) this.ctx.resume();
+    if (!this.ready || !this.ctx) return;
+    if (paused && this.ctx.state === 'running' && this.ctx.suspend) {
+      this.ctx.suspend().catch(() => {});
+    } else if (!paused && this.ctx.state === 'suspended' && this.ctx.resume) {
+      this.ctx.resume().catch(() => {});
+    }
   }
 
   stats() {
