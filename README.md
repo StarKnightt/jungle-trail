@@ -63,6 +63,52 @@ controls instead: drag anywhere to look, and hold the pad in the corner to walk.
 They exist nowhere else. On a desktop the document is a canvas and a script tag,
 and that is the whole of it.
 
+### A phone as the controller (optional desktop build)
+
+The computer still draws the whole scene. In this build choose **Connect
+phone**, scan the code on the computer with the phone's camera and open it in
+a browser. Join, choose Play or Skip, then tap **Start walk**. No app or
+account is needed. Keep the invitation private.
+
+Hold the phone sideways. The left stick moves and the right one looks. Hold L
+to run or tap Select to toggle running. R jumps. Start brings up Resume, the
+five stops above and Disconnect. There is still only one walker. Locking the
+mouse gives it to the desktop. Press Esc to unlock, then P to open the phone
+controls during a walk. After a drop, return to the same phone tab within
+five minutes and tap Resume. Disconnect to switch phones.
+
+To build it from the game root with Git and Node 24, use fresh directories.
+The build checks SDK v0.40.2 at `ae799eefe9eb24729b8b618383e7f55287abbe8f`
+and both Three.js r170 files. There is no package install for the build.
+
+```sh
+git clone --depth 1 --branch v0.40.2 https://github.com/controller-plus/sdk.git ../sdk
+mkdir ../three
+curl -fsSL https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js -o ../three/three.module.js
+curl -fsSL https://cdn.jsdelivr.net/npm/three@0.170.0/LICENSE -o ../three/LICENSE
+node tools/phone-build.mjs ../sdk ../three ../trail-phone
+python3 -m http.server 8099 --bind 127.0.0.1 --directory ../trail-phone
+```
+
+Open `http://127.0.0.1:8099/` on the computer. Serve the original directory
+instead to disable the feature. For the loopback regression only, run
+`npm --prefix ../sdk ci --omit=dev --ignore-scripts --no-audit --no-fund`
+and `node tools/phone-test.mjs ../sdk ../trail-phone` from the game root.
+
+The build keeps Three.js and the SDK on the game server with their licenses
+(`three/LICENSE` and `sdk/LICENSE.md`, Controller+ SDK Integration License
+0.1). Only Connect or Retry imports the local SDK's `src/relay-host.mjs`,
+`src/surface.mjs` and their imports. That choice sends the game ID, title and
+one-seat limit to `https://controller.plus/relay/api/rooms`. The game trusts
+Controller+ for the invitation and relay socket. Pairing, connection details,
+controls and menu events pass through the relay. The scene and camera stay
+here. There is no peer connection or relay search by the game.
+
+The phone opens a separate site run by Controller+. Its browser controller can
+count usage with a random browser ID unless Do Not Track or Global Privacy
+Control is on. See [Controller+ privacy](https://controller.plus/privacy).
+Disconnect closes the room and keeps the walk.
+
 ![Mid trail](media/02-mid-trail.jpg)
 
 ## What is in it
@@ -244,20 +290,11 @@ they signed off on diminishing returns rather than on perfection.
 
 ## A note on dependencies
 
-`package.json` has zero runtime npm dependencies, but this is not a page that
-loads nothing over the network: Three.js r170 is fetched from a jsDelivr CDN at
-runtime through an importmap in `index.html`. Three.js and nothing else.
-
-The zero-asset claim is a separate one, and it is airtight. There is no
-`TextureLoader`, `GLTFLoader`, `RGBELoader`, `AudioLoader`, `fetch`,
-`XMLHttpRequest`, `new Image` or `createImageBitmap` anywhere in `src/`.
-
-There is exactly one image element in the project and it is not in the scene:
-the still on the mobile capability screen. Its source is a base64 data URI in
-`src/mobile/poster.js`, a 29 kB frame of this renderer carried in the source
-rather than fetched from `media/`, because a path into `media/` would be the one
-runtime asset load this page does not make. It is imported only by the gate,
-which only a coarse pointer reaches, so a desktop never downloads it.
+`package.json` has zero runtime npm dependencies. The ordinary page fetches
+Three.js r170 from jsDelivr through an importmap in `index.html`. The scene
+loads no art or audio. The still on the mobile capability screen is a 29 kB
+frame of this renderer, carried as a data URI in `src/mobile/poster.js`.
+The optional desktop build reuses that still on its opening screen.
 
 ## How it was built
 

@@ -596,6 +596,7 @@ class Game {
   dispose() {
     cancelAnimationFrame(this._raf);
     this.ambience?.dispose();
+    this.phone?.dispose();
     this.walker.dispose();
     this.body.dispose();
     this.atmos?.dispose();
@@ -673,6 +674,9 @@ if (gateRequired()) {
     game.renderOnce();
     dismiss();
   });
+} else if (document.getElementById('phone-controls') &&
+           !/(^|[#&])(?:manual|nogate)(&|$)/.test(location.hash)) {
+  import('./phone/panel.js').then(({ presentPhone }) => presentPhone(boot, WARP_STOPS), boot);
 } else {
   boot();
 }
