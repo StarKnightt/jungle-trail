@@ -20,12 +20,38 @@ const { waitFor } = await load(sdk, 'testing/index.mjs');
 const { Session } = await load(build, 'sdk/src/client.mjs');
 const { parseJoinURL } = await load(build, 'sdk/src/protocol.mjs');
 const { RelayRoom, NEUTRAL } = await load(build, 'sdk/src/relay-host.mjs');
-const { attachPhone } = await load(build, 'src/phone/controller.js');
+const { attachPhone, openRoom } = await load(build, 'src/phone/controller.js');
 const { Walker } = await load(build, 'src/player/controller.js');
 const { Trail } = await load(build, 'src/world/path.js');
 const { Terrain } = await load(build, 'src/world/terrain.js');
 const { RuinPlan } = await load(build, 'src/world/ruins.js');
 const { PerspectiveCamera } = await import('three');
+
+test('Cancel closes the host socket before the relay welcomes it', async t => {
+  const request = new AbortController();
+  const hello = Promise.withResolvers();
+  const socket = new EventTarget();
+  socket.readyState = 1;
+  socket.send = data => hello.resolve(JSON.parse(data));
+  socket.close = t.mock.fn(); // No close event or welcome to unblock the handshake.
+  t.mock.method(globalThis, 'WebSocket', function () {
+    queueMicrotask(() => socket.dispatchEvent(new Event('open')));
+    return socket;
+  });
+  t.mock.method(globalThis, 'fetch', async (_, init) => {
+    assert.equal(init.credentials, 'omit');
+    assert.equal(init.redirect, 'error');
+    assert.equal(init.referrerPolicy, 'no-referrer');
+    return Response.json({ room: 'TEST', endpoint: 'ws://127.0.0.1/ws' });
+  });
+
+  const opening = openRoom(request.signal);
+  assert.equal((await Promise.race([hello.promise, opening])).type, 'hello');
+  request.abort();
+  const closes = socket.close.mock.callCount();
+  await assert.rejects(opening, { name: 'AbortError' });
+  assert.equal(closes, 1);
+});
 
 test('phone controls the same walker across a phone and a host interruption', async t => {
   const trail = new Trail();

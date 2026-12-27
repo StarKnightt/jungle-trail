@@ -78,11 +78,11 @@ controls during a walk. After a drop, return to the same phone tab within
 five minutes and tap Resume. Disconnect to switch phones.
 
 To build it from the game root with Git and Node 24, use fresh directories.
-The build checks SDK v0.40.2 at `ae799eefe9eb24729b8b618383e7f55287abbe8f`
+The build checks SDK v0.41.4 at `d85fbedf84f17e1ce18cbe5482a36058043c068c`
 and both Three.js r170 files. There is no package install for the build.
 
 ```sh
-git clone --depth 1 --branch v0.40.2 https://github.com/controller-plus/sdk.git ../sdk
+git clone --depth 1 --branch v0.41.4 https://github.com/controller-plus/sdk.git ../sdk
 mkdir ../three
 curl -fsSL https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js -o ../three/three.module.js
 curl -fsSL https://cdn.jsdelivr.net/npm/three@0.170.0/LICENSE -o ../three/LICENSE

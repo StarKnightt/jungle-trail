@@ -7,10 +7,10 @@ import { join } from 'node:path';
 
 const [sdk, three, out] = process.argv.slice(2);
 if (!sdk || !out) throw new Error('Usage: node tools/phone-build.mjs SDK_CHECKOUT THREE_DIRECTORY NEW_DIRECTORY');
-const revision = 'ae799eefe9eb24729b8b618383e7f55287abbe8f'; // v0.40.2
+const revision = 'd85fbedf84f17e1ce18cbe5482a36058043c068c'; // v0.41.4
 const git = (...args) => execFileSync('git', ['--no-replace-objects', '-C', sdk, ...args]);
 if (git('rev-parse', 'HEAD').toString().trim() !== revision) {
-  throw new Error('Expected Controller+ SDK v0.40.2 at ' + revision);
+  throw new Error('Expected Controller+ SDK v0.41.4 at ' + revision);
 }
 
 // Keep even the first visit local in this edition. These are the exact

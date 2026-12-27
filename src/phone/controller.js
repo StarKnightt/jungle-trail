@@ -41,9 +41,9 @@ function controls(runLock) {
 export function openRoom(signal) {
   return createRoom({
     game: { id: 'jungle-trail', name: title }, maxPlayers: 1,
-    relay: 'https://controller.plus', peer: false, localControllers: false,
+    relay: 'https://controller.plus', peer: false, localControllers: false, signal,
     fetchImpl: (url, init) => fetch(url, { ...init, credentials: 'omit', redirect: 'error',
-      referrerPolicy: 'no-referrer', signal: AbortSignal.any([signal, init.signal]) }),
+      referrerPolicy: 'no-referrer' }),
   });
 }
 
