@@ -242,19 +242,28 @@ export class Walker {
 
   _updateInput(dt) {
     const k = this.keys;
+    // The second screen supplies rates, never synthetic key or mouse events.
+    // Leave the keyboard table (also used by touch) and lock state alone.
+    const pad = this.phone;
     let fx = 0, fz = 0;
+    if (pad) {
+      fx = pad.x;
+      fz = pad.z;
+      this.yaw -= pad.turn * dt * 2.2;
+      this.pitch = clamp(this.pitch - pad.tilt * dt * 1.6, -1.35, 1.35);
+    }
     if (k.KeyW || k.ArrowUp) fz -= 1;
     if (k.KeyS || k.ArrowDown) fz += 1;
     if (k.KeyA || k.ArrowLeft) fx -= 1;
     if (k.KeyD || k.ArrowRight) fx += 1;
     const mag = Math.hypot(fx, fz);
-    if (mag > 0) { fx /= mag; fz /= mag; }
+    if (mag > 1) { fx /= mag; fz /= mag; }
 
     /* Shift selects a pace, while runBlend below describes the pace the body
      * has actually reached. Keeping those separate prevents an idle Shift key,
      * a steep blocked bank, or a slow backward jog from widening the lens and
      * posing the body as if it were already travelling at full speed. */
-    const wantsJog = mag > 0 && !!(k.ShiftLeft || k.ShiftRight);
+    const wantsJog = mag > 0 && !!(k.ShiftLeft || k.ShiftRight || pad?.run);
     this._paceBlend += ((wantsJog ? 1 : 0) - this._paceBlend) * response(3.8, dt);
     const pace = lerp(WALK_SPEED, JOG_SPEED, this._paceBlend);
     /* Rotate the input into world space by the camera's own yaw. With the
@@ -322,7 +331,8 @@ export class Walker {
 
   _consumeJumpInput() {
     const down = !!this.keys.Space;
-    const pressed = (down && !this._jumpHeld) || this._jumpQueued;
+    const pressed = (down && !this._jumpHeld) || this._jumpQueued || this.phone?.jump;
+    if (this.phone) this.phone.jump = false;
     this._jumpHeld = down;
     this._jumpQueued = false;
     if (pressed && this.jumpState === 'grounded') {
